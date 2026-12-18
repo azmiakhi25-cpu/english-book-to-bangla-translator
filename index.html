@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23065f46'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23fff7e6' font-family='serif'%3E%E0%A6%85%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header class="hero">
@@ -33,7 +33,7 @@
     <div id="drop" class="drop" tabindex="0" role="button" aria-label="Upload book file">
       <div class="drop-icon">📚</div>
       <p><strong>Drop your book here</strong> or click to choose</p>
-      <small>PDF · EPUB · TXT · MD · DOCX — a 400-page PDF is fine. Scanned/image-only PDFs have no text to translate (OCR needed first).</small>
+      <small>PDF · EPUB · TXT · MD · DOCX — a 400-page PDF is fine. Scanned/image-only pages can be read with the free in-browser OCR button in Step 2.</small>
       <input type="file" id="file" accept=".pdf,.epub,.txt,.md,.docx" hidden>
     </div>
     <details class="paste-box">
@@ -97,6 +97,11 @@
       <button id="retryBtn" class="btn ghost" hidden>↻ Retry failed pages</button>
     </div>
 
+    <div class="controls">
+      <button id="ocrBtn" class="btn ghost" hidden>🔍 OCR empty/scanned pages</button>
+      <input type="file" id="ocrFile" accept=".pdf" hidden>
+    </div>
+    <p class="note" id="ocrNote" hidden>Some pages had no text (scanned images). OCR reads them free inside your browser — nothing is uploaded. If asked, choose the <strong>same PDF</strong> again; your translated pages stay untouched. First OCR downloads the English OCR pack once, and each scanned page can take ~10–30 seconds.</p>
     <div class="progress-wrap"><div id="bar" class="bar"></div></div>
     <p id="progressText" class="msg">Not started yet.</p>
     <div class="stats" id="stats"></div>
@@ -147,7 +152,7 @@
     <details><summary>Where is my book stored?</summary>
       <p>Only in your browser (IndexedDB on this device). Nothing is uploaded to GitHub or any server by this page. Clearing browser site data deletes saved books, so export your translation when done. Note: if you use an online engine, the text chunks are sent to that translation service — the Chrome on-device engine avoids even that.</p></details>
     <details><summary>My PDF gave no text / empty pages</summary>
-      <p>That PDF is probably scanned images. This tool translates text, it does not OCR. Run the PDF through an OCR tool first (for example Google Drive “Open with Google Docs”), then upload the result.</p></details>
+      <p>That page is probably a scanned image. Use the <strong>🔍 OCR empty/scanned pages</strong> button in Step 2 — it reads the page images free inside your browser (choose the same PDF again if asked), then press Start to translate those pages. Truly blank or picture-only pages stay blank.</p></details>
     <details><summary>How good is the Bangla?</summary>
       <p>Machine translation: very readable for understanding a book, not publishable without human editing. Use the glossary for character names and technical terms, read side-by-side for important passages, and edit the exported TXT/HTML.</p></details>
     <details><summary>Can I share or sell the translation?</summary>
@@ -161,6 +166,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

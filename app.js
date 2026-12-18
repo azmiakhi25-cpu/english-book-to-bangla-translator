@@ -81,6 +81,8 @@ let currentPage = 1;
 let running = false, pauseRequested = false;
 let chromeTranslator = null, chromeState = "unknown"; // available|downloadable|downloading|unavailable|unsupported
 let wakeLock = null;
+let lastPdfFile = null; // kept in memory only, for OCR of scanned pages
+let ocrRunning = false;
 
 function newBook(title, pageTexts) {
   return {
@@ -275,6 +277,10 @@ function refreshBookUI() {
   if (+$("pageTo").value < 1 || +$("pageTo").value > book.pages.length || $("pageTo").dataset.touched !== "1") $("pageTo").value = book.pages.length;
   $("pageTotal").textContent = "/ " + book.pages.length;
   $("retryBtn").hidden = !book.pages.some((p) => p.status === "error");
+  const emptyCount = book.pages.filter((p) => p.status === "empty").length;
+  $("ocrBtn").hidden = !emptyCount;
+  $("ocrNote").hidden = !emptyCount;
+  if (emptyCount) $("ocrBtn").textContent = "🔍 OCR " + emptyCount + " empty/scanned page" + (emptyCount === 1 ? "" : "s");
   updateStats(0, 0, null);
   renderReader();
 }
@@ -307,7 +313,7 @@ function renderReader() {
   const mode = $("viewMode").value;
   const bnHtml = page.bn ? parasHtml(page.bn) : '<p class="pending">' +
     (page.status === "error" ? "Translation failed for this page — use “Retry failed pages”." :
-     page.status === "empty" ? "No text found on this page (scanned image?)." : "Not translated yet.") + "</p>";
+     page.status === "empty" ? "No text found on this page (scanned image?). Use the OCR button in Step 2 to read it." : "Not translated yet.") + "</p>";
   let html = "<h4>Page " + page.n + (page.engine ? " · engine: " + esc(page.engine) : "") + "</h4>";
   if (mode === "bn") html += bnHtml;
   else if (mode === "en") html += parasHtml(page.en, "en");
@@ -325,7 +331,7 @@ async function refreshLibrary() {
       '<button class="btn ghost small" data-del="' + b.id + '">Delete</button></span></li>';
   }).join("");
   $("library").querySelectorAll("[data-open]").forEach((btn) => btn.onclick = async () => {
-    book = (await DB.all()).find((b) => b.id === btn.dataset.open);
+    book = (await DB.all()).find((b) => b.id === btn.dataset.open); lastPdfFile = null;
     currentPage = 1; $("pageTo").dataset.touched = ""; refreshBookUI();
     setLoad("Opened “" + book.title + "” — " + doneCount() + " pages already translated. Press Start to continue where you left off.", "ok");
     $("translateCard").scrollIntoView({ behavior: "smooth" });
@@ -453,7 +459,7 @@ function exportBookHtml(b, paper) {
     '@top-center{content:"' + cssTitle + ' — বাংলা অনুবাদ";font-family:"Hind Siliguri",sans-serif;font-size:9pt;color:#999}}' +
     "@page:first{@top-center{content:none}@bottom-center{content:none}}" +
     "*{box-sizing:border-box}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#1d2420;margin:0}" +
-    ".cover{height:235mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:3px double #065f46;border-radius:6px;padding:20mm 12mm;break-after:page}" +
+    ".cover{height:" + (paper === "A5" ? "158mm" : "235mm") + ";display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:3px double #065f46;border-radius:6px;padding:20mm 12mm;break-after:page}" +
     ".cover .orn{font-size:34pt;color:#c98a1b}.cover h1{font-family:Fraunces,'Hind Siliguri',serif;font-size:30pt;line-height:1.25;margin:8mm 0 4mm;color:#065f46}" +
     ".cover .sub{font-size:17pt;font-weight:600}.cover .meta{margin-top:12mm;color:#666;font-size:11.5pt;line-height:1.8}" +
     "section.page{break-after:page}section.page:last-child{break-after:auto}" +
@@ -516,20 +522,87 @@ async function exportEpub() {
   return zip.generateAsync({ type: "blob", mimeType: "application/epub+zip" });
 }
 
+
+/* ---------------- OCR for scanned pages (free, in-browser) ---------------- */
+function cleanOcrText(text) {
+  return String(text || "").replace(/\r\n/g, "\n").replace(/-\n(?=[a-z])/g, "")
+    .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
+}
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector('script[src="' + src + '"]')) return res();
+    const s = document.createElement("script");
+    s.src = src; s.onload = res;
+    s.onerror = () => rej(new Error("Could not download the OCR engine — check internet and try again."));
+    document.head.appendChild(s);
+  });
+}
+async function ocrEmptyPages(file) {
+  if (!book || ocrRunning || running) return;
+  const targets = book.pages.filter((p) => p.status === "empty");
+  if (!targets.length) return;
+  ocrRunning = true;
+  $("ocrBtn").disabled = true; $("startBtn").disabled = true;
+  let worker = null;
+  try {
+    if (!window.pdfjsLib) throw new Error("PDF reader failed to load — check internet and reload.");
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    if (pdf.numPages !== book.pages.length) {
+      throw new Error("That PDF has " + pdf.numPages + " pages but this book has " + book.pages.length +
+        " — please choose the same PDF you translated. Nothing was changed.");
+    }
+    setProgress("Loading free OCR engine (first time downloads a few MB, then it is cached)…");
+    await loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+    worker = await Tesseract.createWorker("eng");
+    let filled = 0, stillBlank = 0;
+    for (let i = 0; i < targets.length; i++) {
+      const p = targets[i];
+      setProgress("OCR page " + p.n + " (" + (i + 1) + "/" + targets.length + ") — reading the scanned image…");
+      const page = await pdf.getPage(p.n);
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2.5, 2200 / base.width) });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.floor(viewport.width); canvas.height = Math.floor(viewport.height);
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      const { data } = await worker.recognize(canvas);
+      const text = cleanOcrText(data && data.text);
+      if (words(text) > 3) { p.en = text; p.status = "pending"; p.engine = ""; filled++; }
+      else stillBlank++;
+      await DB.save(book); // save after every page, like translation
+    }
+    refreshBookUI(); refreshLibrary();
+    setProgress(filled
+      ? "OCR done ✅ Text found on " + filled + " page(s)" + (stillBlank ? "; " + stillBlank + " page(s) look truly blank/picture-only and stay blank" : "") +
+        ". Now press ▶ Start translating — only the new pages will translate, your finished pages are skipped."
+      : "OCR finished but found no readable English text on those pages — they may be blank or pictures only. Nothing was changed.",
+      filled ? "ok" : "err");
+  } catch (e) {
+    setProgress("OCR stopped: " + e.message, "err");
+  } finally {
+    if (worker) { try { await worker.terminate(); } catch (e) {} }
+    ocrRunning = false;
+    $("ocrBtn").disabled = false; $("startBtn").disabled = false;
+  }
+}
+
 /* ---------------- loading books ---------------- */
 async function loadFile(file) {
   setLoad("Reading " + file.name + "…");
   try {
     const ext = file.name.split(".").pop().toLowerCase();
     let title = file.name.replace(/\.[^.]+$/, ""), pages;
+    lastPdfFile = ext === "pdf" ? file : null;
     if (ext === "pdf") pages = await readPDF(file);
     else if (ext === "epub") { const r = await readEPUB(file); pages = r.pages; if (r.title) title = r.title; }
     else if (ext === "docx") pages = await readDOCX(file);
     else pages = textToPages(await file.text());
     pages = pages.map((p) => p.trim());
     const textPages = pages.filter((p) => words(p) > 3).length;
-    if (!pages.length || textPages === 0) {
-      setLoad("No readable text found in this file. If it is a scanned PDF, OCR it first, then upload again.", "err");
+    if (!pages.length || (textPages === 0 && ext !== "pdf")) {
+      setLoad("No readable text found in this file.", "err");
       return;
     }
     book = newBook(title, pages);
@@ -537,8 +610,10 @@ async function loadFile(file) {
     await DB.save(book);
     refreshBookUI(); refreshLibrary();
     const totalWords = book.pages.reduce((a, p) => a + words(p.en), 0);
-    setLoad("Loaded “" + title + "”: " + pages.length + " pages, ~" + totalWords.toLocaleString() +
-      " words. Saved in this browser. Now choose pages and press Start — try pages 1–5 first.", "ok");
+    setLoad(textPages === 0
+      ? "Loaded “" + title + "”: " + pages.length + " scanned pages with no text layer. Press the 🔍 OCR button in Step 2 to read them free in your browser."
+      : "Loaded “" + title + "”: " + pages.length + " pages, ~" + totalWords.toLocaleString() +
+        " words. Saved in this browser. Now choose pages and press Start — try pages 1–5 first.", "ok");
     $("translateCard").scrollIntoView({ behavior: "smooth" });
   } catch (e) {
     setLoad("Could not read this file: " + e.message, "err");
@@ -579,13 +654,13 @@ async function init() {
   $("pasteBtn").onclick = async () => {
     const text = $("pasteText").value.trim();
     if (!text) { setLoad("Paste some English text first.", "err"); return; }
-    book = newBook($("pasteTitle").value.trim() || "Pasted text", textToPages(text));
+    lastPdfFile = null; book = newBook($("pasteTitle").value.trim() || "Pasted text", textToPages(text));
     currentPage = 1; $("pageTo").dataset.touched = "";
     await DB.save(book); refreshBookUI(); refreshLibrary();
     setLoad("Loaded " + book.pages.length + " page(s). Press Start to translate.", "ok");
   };
   $("sampleBtn").onclick = async () => {
-    book = newBook("The Bridge of Pages (sample)", SAMPLE);
+    lastPdfFile = null; book = newBook("The Bridge of Pages (sample)", SAMPLE);
     currentPage = 1; $("pageTo").dataset.touched = "";
     await DB.save(book); refreshBookUI(); refreshLibrary();
     setLoad("Sample book loaded (3 pages). Press Start and watch it become Bangla.", "ok");
@@ -597,6 +672,11 @@ async function init() {
   $("startBtn").onclick = () => runTranslation(false);
   $("retryBtn").onclick = () => runTranslation(true);
   $("pauseBtn").onclick = () => { pauseRequested = true; setProgress("Pausing after the current chunk…"); };
+  $("ocrBtn").onclick = () => {
+    if (lastPdfFile) ocrEmptyPages(lastPdfFile);
+    else { setProgress("Choose the same PDF again so OCR can read its scanned pages — your translation stays untouched."); $("ocrFile").click(); }
+  };
+  $("ocrFile").onchange = () => { if ($("ocrFile").files[0]) { lastPdfFile = $("ocrFile").files[0]; ocrEmptyPages(lastPdfFile); $("ocrFile").value = ""; } };
 
   $("prevBtn").onclick = () => { currentPage--; renderReader(); };
   $("nextBtn").onclick = () => { currentPage++; renderReader(); };
@@ -633,4 +713,4 @@ function updateEngineHint() {
     : "Uses Chrome on-device if available, otherwise free online engines with automatic fallback.";
 }
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);
-if (typeof module !== "undefined" && module.exports) module.exports = { chunkText, splitSentences, protect, restore, exportBookHtml };
+if (typeof module !== "undefined" && module.exports) module.exports = { chunkText, splitSentences, protect, restore, exportBookHtml, cleanOcrText };

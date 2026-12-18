@@ -48,8 +48,11 @@ on-device engine avoids even that.
 
 ## Limits
 
-- Scanned / image-only PDFs contain no text, so they cannot be translated here.
-  OCR the PDF first (e.g. Google Drive → Open with Google Docs), then upload.
+- Scanned / image-only pages contain no text layer. Use the **🔍 OCR
+  empty/scanned pages** button in Step 2: it reads those pages free inside your
+  browser (Tesseract.js English, nothing uploaded, ~10–30 seconds per page),
+  then Start translates only the recovered pages. Truly blank or picture-only
+  pages stay blank.
 - Machine translation is for reading and study. Edit before publishing, and only
   distribute a translation if you hold the rights to the book.
 
