@@ -429,14 +429,65 @@ function exportText(bilingual) {
   }
   return parts.join("\n");
 }
-function exportHtml() {
-  const body = book.pages.map((p) =>
-    "<section><h2>পৃষ্ঠা " + p.n + "</h2>" +
-    (p.bn ? p.bn.split(/\n{2,}/).map((x) => "<p>" + esc(x) + "</p>").join("") : "<p><em>[not translated yet]</em></p>") +
-    "</section>").join("\n");
-  return "<!DOCTYPE html><html lang=\"bn\"><head><meta charset=\"utf-8\"><title>" + esc(book.title) +
-    " — বাংলা অনুবাদ</title><style>body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.9;font-size:19px}h1{text-align:center}h2{color:#065f46;font-size:16px;border-bottom:1px solid #ddd;padding-bottom:4px}section{page-break-inside:avoid}@media print{body{margin:0}}</style></head><body><h1>" +
-    esc(book.title) + "</h1><p style=\"text-align:center;color:#666\">বাংলা অনুবাদ</p>" + body + "</body></html>";
+/* Book-format export: cover + one sheet per original page (same order/count),
+   book margins, justified Bangla, printed page numbers. Rendered by the
+   browser so Bengali shaping (যুক্তাক্ষর) stays correct; Save-as-PDF from print. */
+function exportBookHtml(b, paper) {
+  paper = paper === "A5" ? "A5" : "A4";
+  const done = b.pages.filter((p) => p.status === "done").length;
+  const cssTitle = String(b.title).replace(/["\\<>]/g, "");
+  const body = b.pages.map((p) => {
+    const inner = p.bn
+      ? p.bn.split(/\n{2,}/).map((x) => "<p>" + esc(x) + "</p>").join("")
+      : '<div class="empty">[ এই পৃষ্ঠায় কোনো লেখা ছিল না ]<br><span>Original page ' + p.n +
+        " was empty / scanned image, so it is kept blank to match the original page numbers.</span></div>";
+    return '<section class="page"><h2>— পৃষ্ঠা ' + p.n + " —</h2>" + inner + "</section>";
+  }).join("\n");
+  return "<!DOCTYPE html><html lang=\"bn\"><head><meta charset=\"utf-8\"><title>" + esc(b.title) +
+    " — বাংলা অনুবাদ</title>" +
+    '<link rel="preconnect" href="https://fonts.googleapis.com">' +
+    '<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,700&display=swap" rel="stylesheet">' +
+    "<style>" +
+    "@page{size:" + paper + ";margin:22mm 18mm 20mm;" +
+    '@bottom-center{content:counter(page);font-family:"Hind Siliguri",sans-serif;font-size:10pt;color:#777}' +
+    '@top-center{content:"' + cssTitle + ' — বাংলা অনুবাদ";font-family:"Hind Siliguri",sans-serif;font-size:9pt;color:#999}}' +
+    "@page:first{@top-center{content:none}@bottom-center{content:none}}" +
+    "*{box-sizing:border-box}body{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;color:#1d2420;margin:0}" +
+    ".cover{height:235mm;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:3px double #065f46;border-radius:6px;padding:20mm 12mm;break-after:page}" +
+    ".cover .orn{font-size:34pt;color:#c98a1b}.cover h1{font-family:Fraunces,'Hind Siliguri',serif;font-size:30pt;line-height:1.25;margin:8mm 0 4mm;color:#065f46}" +
+    ".cover .sub{font-size:17pt;font-weight:600}.cover .meta{margin-top:12mm;color:#666;font-size:11.5pt;line-height:1.8}" +
+    "section.page{break-after:page}section.page:last-child{break-after:auto}" +
+    "section.page h2{text-align:center;color:#8a7a4d;font-size:10.5pt;font-weight:600;letter-spacing:.06em;margin:0 0 7mm}" +
+    "section.page p{font-size:12.5pt;line-height:1.95;text-align:justify;margin:0 0 4.5mm;text-indent:1.6em}" +
+    "section.page p:first-of-type{text-indent:0}" +
+    ".empty{margin-top:35mm;text-align:center;color:#888;font-size:13pt;line-height:2;border:1.5px dashed #ccc;border-radius:8px;padding:10mm}" +
+    ".empty span{font-size:10.5pt}" +
+    "@media screen{body{max-width:780px;margin:30px auto;padding:0 20px}.cover{height:auto;min-height:70vh}section.page{border-bottom:1px solid #e7ddc8;padding:26px 0}}" +
+    "</style></head><body>" +
+    '<div class="cover"><div class="orn">অ</div><h1>' + esc(b.title) + '</h1>' +
+    '<div class="sub">বাংলা অনুবাদ</div>' +
+    '<div class="meta">মূল বইয়ের পৃষ্ঠা অনুযায়ী অনুবাদ<br>' + done + " / " + b.pages.length +
+    " পৃষ্ঠা অনূদিত · Boi Onubad</div></div>" +
+    body + "</body></html>";
+}
+function exportHtml() { return exportBookHtml(book, $("pdfPaper") ? $("pdfPaper").value : "A4"); }
+function printBookPdf() {
+  const html = exportBookHtml(book, $("pdfPaper").value);
+  const w = window.open("", "_blank");
+  if (!w) { // popup blocked: fall back to downloading the same book HTML
+    download(safeName(book.title) + "-bangla-book.html", new Blob([html], { type: "text/html;charset=utf-8" }));
+    $("exportMsg").textContent = "Popup was blocked, so the book HTML was downloaded instead — open it and press Ctrl+P → Save as PDF.";
+    $("exportMsg").className = "msg err";
+    return;
+  }
+  w.document.open();
+  w.document.write(html.replace("</body>",
+    "<script>window.addEventListener('load',function(){var go=function(){setTimeout(function(){window.print()},500)};" +
+    "if(document.fonts&&document.fonts.ready){document.fonts.ready.then(go)}else{go()}});<\/script></body>"));
+  w.document.close();
+  $("exportMsg").textContent = "Print window opened — choose Destination: Save as PDF, paper " +
+    $("pdfPaper").value + ", then Save. Your book will be cover + " + book.pages.length + " pages.";
+  $("exportMsg").className = "msg ok";
 }
 async function exportEpub() {
   const zip = new JSZip();
@@ -556,9 +607,10 @@ async function init() {
   $("fontMinus").onclick = () => { fontSize = Math.max(14, fontSize - 1); $("reader").style.fontSize = fontSize + "px"; };
 
   const needBook = () => { if (!book) { $("exportMsg").textContent = "Load a book first."; return false; } return true; };
+  $("dlPdf").onclick = () => { if (needBook()) printBookPdf(); };
   $("dlBn").onclick = () => { if (needBook()) download(safeName(book.title) + "-bangla.txt", new Blob(["\ufeff" + exportText(false)], { type: "text/plain;charset=utf-8" })); };
   $("dlBoth").onclick = () => { if (needBook()) download(safeName(book.title) + "-english-bangla.txt", new Blob(["\ufeff" + exportText(true)], { type: "text/plain;charset=utf-8" })); };
-  $("dlHtml").onclick = () => { if (needBook()) download(safeName(book.title) + "-bangla.html", new Blob([exportHtml()], { type: "text/html;charset=utf-8" })); };
+  $("dlHtml").onclick = () => { if (needBook()) download(safeName(book.title) + "-bangla-book.html", new Blob([exportHtml()], { type: "text/html;charset=utf-8" })); };
   $("dlEpub").onclick = async () => { if (needBook()) download(safeName(book.title) + "-bangla.epub", await exportEpub()); };
   $("copyPage").onclick = async () => {
     if (!needBook()) return;
@@ -581,4 +633,4 @@ function updateEngineHint() {
     : "Uses Chrome on-device if available, otherwise free online engines with automatic fallback.";
 }
 if (typeof document !== "undefined") document.addEventListener("DOMContentLoaded", init);
-if (typeof module !== "undefined" && module.exports) module.exports = { chunkText, splitSentences, protect, restore };
+if (typeof module !== "undefined" && module.exports) module.exports = { chunkText, splitSentences, protect, restore, exportBookHtml };

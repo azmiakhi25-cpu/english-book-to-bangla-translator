@@ -15,8 +15,10 @@ Translate a whole English book to Bangla (বাংলা) free, in your browser
 - **Glossary** for character names and technical terms that must always come out
   as your chosen Bangla
 - Read **Bangla only** or **English + Bangla side by side**, adjustable text size
-- Export **Bangla TXT**, bilingual TXT, printable HTML (print → PDF), and
-  **Bangla EPUB** for phone readers
+- Export a **book-format Bangla PDF** (cover page + one Bangla page per original
+  page, same order and page count, book margins, page numbers, A4/A5 — via
+  print → Save as PDF so Bengali shaping stays correct), plus Bangla TXT,
+  bilingual TXT, book HTML, and **Bangla EPUB** for phone readers
 - Keeps your screen awake during a long run
 
 ## How is it free for 400 pages?

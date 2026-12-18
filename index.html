@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23065f46'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23fff7e6' font-family='serif'%3E%E0%A6%85%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="hero">
@@ -121,9 +121,19 @@
 
     <h3>Download the translation</h3>
     <div class="controls">
-      <button id="dlBn" class="btn">⬇ Bangla TXT</button>
+      <button id="dlPdf" class="btn big">📖 Bangla PDF — book format</button>
+      <label>Paper
+        <select id="pdfPaper" aria-label="PDF paper size">
+          <option value="A4" selected>A4 (normal book / print)</option>
+          <option value="A5">A5 (small book / phone)</option>
+        </select>
+      </label>
+    </div>
+    <p class="note">📖 <strong>Book-format PDF:</strong> cover page, then one Bangla page for every original page (same page order and page count), book margins and page numbers. Clicking the button opens a print window — choose <strong>Destination: Save as PDF</strong>, then Save. Empty/scanned pages are kept as blank pages so the page numbers still match your original book.</p>
+    <div class="controls">
+      <button id="dlBn" class="btn ghost">⬇ Bangla TXT</button>
       <button id="dlBoth" class="btn ghost">⬇ English + Bangla TXT</button>
-      <button id="dlHtml" class="btn ghost">⬇ Printable HTML (→ PDF)</button>
+      <button id="dlHtml" class="btn ghost">⬇ Book HTML</button>
       <button id="dlEpub" class="btn ghost">⬇ Bangla EPUB (phone reader)</button>
       <button id="copyPage" class="btn ghost">Copy this page</button>
     </div>
@@ -151,6 +161,6 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
