@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boi Onubad — Free English Book to Bangla Translator (400+ pages)</title>
+<meta name="description" content="Translate a whole English book to Bangla free in your browser. PDF, EPUB, TXT and DOCX up to 400+ pages. No API key, no upload, pause and resume anytime.">
+<meta property="og:title" content="Boi Onubad — English Book → Bangla, free">
+<meta property="og:description" content="400-page English book to Bangla, free in your browser. PDF / EPUB / TXT / DOCX, pause-resume, export Bangla TXT, HTML and EPUB.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23065f46'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='%23fff7e6' font-family='serif'%3E%E0%A6%85%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="brand"><span class="logo">অ</span><div><strong>Boi Onubad</strong><small>বই অনুবাদ</small></div></div>
+    <h1>Translate a whole English book<br>to <em>Bangla</em> — free.</h1>
+    <p class="sub">Built for a <strong>400-page book</strong>, not a paragraph. Upload <strong>PDF, EPUB, TXT or DOCX</strong>, translate page by page, pause anytime, close the browser, come back and resume. Your book never leaves your computer — there is no server and no API key.</p>
+    <div class="pills">
+      <span>✓ No sign-up</span><span>✓ No API key</span><span>✓ 400+ pages</span><span>✓ Pause &amp; resume</span><span>✓ Export Bangla EPUB</span>
+    </div>
+    <div id="engineStatus" class="engine-status">Checking translation engines in your browser…</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- STEP 1 -->
+  <section class="card">
+    <h2><span class="step">1</span> Add your book</h2>
+    <div id="drop" class="drop" tabindex="0" role="button" aria-label="Upload book file">
+      <div class="drop-icon">📚</div>
+      <p><strong>Drop your book here</strong> or click to choose</p>
+      <small>PDF · EPUB · TXT · MD · DOCX — a 400-page PDF is fine. Scanned/image-only PDFs have no text to translate (OCR needed first).</small>
+      <input type="file" id="file" accept=".pdf,.epub,.txt,.md,.docx" hidden>
+    </div>
+    <details class="paste-box">
+      <summary>Or paste text instead</summary>
+      <input id="pasteTitle" type="text" placeholder="Book / chapter title">
+      <textarea id="pasteText" rows="7" placeholder="Paste English text here — a chapter, or the whole book…"></textarea>
+      <button id="pasteBtn" class="btn">Use this text</button>
+    </details>
+    <button id="sampleBtn" class="btn ghost">Try with a sample book (3 pages)</button>
+    <p id="loadMsg" class="msg" role="status"></p>
+
+    <div id="libraryBox" hidden>
+      <h3>Your saved books <small>(stored only in this browser)</small></h3>
+      <ul id="library" class="library"></ul>
+    </div>
+  </section>
+
+  <!-- STEP 2 -->
+  <section class="card" id="translateCard" hidden>
+    <h2><span class="step">2</span> Translate</h2>
+    <p id="bookInfo" class="book-info"></p>
+
+    <div class="grid">
+      <label>Engine
+        <select id="engine">
+          <option value="auto" selected>Auto (best free option)</option>
+          <option value="chrome">Chrome on-device — unlimited, private</option>
+          <option value="google">Google Translate (free web)</option>
+          <option value="mymemory">MyMemory (small daily limit)</option>
+        </select>
+        <small id="engineHint"></small>
+      </label>
+      <label>Pages to translate
+        <span class="range"><input id="pageFrom" type="number" min="1" value="1"> to <input id="pageTo" type="number" min="1" value="1"></span>
+        <small>Tip: translate pages 1–5 first, check the Bangla, then do the rest.</small>
+      </label>
+      <label>Speed / politeness delay
+        <select id="delay">
+          <option value="0">Fast (on-device engine)</option>
+          <option value="350" selected>Normal — 0.35s between chunks</option>
+          <option value="1000">Slow &amp; safe — 1s (if you get rate-limited)</option>
+          <option value="2500">Very slow — 2.5s</option>
+        </select>
+        <small>Only matters for online engines.</small>
+      </label>
+      <label>MyMemory email (optional)
+        <input id="mmEmail" type="email" placeholder="you@example.com">
+        <small>Raises MyMemory free limit ~5,000 → ~50,000 chars/day. Stored only here.</small>
+      </label>
+    </div>
+
+    <details>
+      <summary>Glossary — fixed Bangla for names &amp; terms (optional)</summary>
+      <textarea id="glossary" rows="4" placeholder="One per line, like:&#10;Sherlock Holmes = শার্লক হোমস&#10;photosynthesis = সালোকসংশ্লেষণ"></textarea>
+      <small>These words are protected during translation and always come out exactly as you write them.</small>
+    </details>
+
+    <div class="controls">
+      <button id="startBtn" class="btn big">▶ Start translating</button>
+      <button id="pauseBtn" class="btn big ghost" hidden>⏸ Pause</button>
+      <button id="retryBtn" class="btn ghost" hidden>↻ Retry failed pages</button>
+    </div>
+
+    <div class="progress-wrap"><div id="bar" class="bar"></div></div>
+    <p id="progressText" class="msg">Not started yet.</p>
+    <div class="stats" id="stats"></div>
+    <p class="note">💡 For a 400-page book use <strong>desktop Chrome</strong>: its built-in translator (English → Bengali) runs on your own computer, free and unlimited after a one-time language-pack download. Online free engines have daily limits, so a full book there can take several days — progress is saved, so you can continue tomorrow. Keep this tab open while translating; your screen is kept awake automatically.</p>
+  </section>
+
+  <!-- STEP 3 -->
+  <section class="card" id="readCard" hidden>
+    <h2><span class="step">3</span> Read &amp; export</h2>
+    <div class="reader-bar">
+      <button id="prevBtn" class="btn ghost">← Prev</button>
+      <label>Page <input id="pageJump" type="number" min="1" value="1"> <span id="pageTotal"></span></label>
+      <button id="nextBtn" class="btn ghost">Next →</button>
+      <select id="viewMode" aria-label="View mode">
+        <option value="bn" selected>Bangla only</option>
+        <option value="both">English + Bangla</option>
+        <option value="en">English only</option>
+      </select>
+      <label class="fontctl">Text <button id="fontMinus" class="btn ghost small">A−</button><button id="fontPlus" class="btn ghost small">A+</button></label>
+    </div>
+    <div id="reader" class="reader"></div>
+
+    <h3>Download the translation</h3>
+    <div class="controls">
+      <button id="dlBn" class="btn">⬇ Bangla TXT</button>
+      <button id="dlBoth" class="btn ghost">⬇ English + Bangla TXT</button>
+      <button id="dlHtml" class="btn ghost">⬇ Printable HTML (→ PDF)</button>
+      <button id="dlEpub" class="btn ghost">⬇ Bangla EPUB (phone reader)</button>
+      <button id="copyPage" class="btn ghost">Copy this page</button>
+    </div>
+    <p id="exportMsg" class="msg"></p>
+  </section>
+
+  <section class="card faq">
+    <h2>How it works — honestly</h2>
+    <details><summary>Is it really free for 400 pages?</summary>
+      <p>Yes, with desktop Chrome. Chrome 138+ has a built-in Translator that supports English → Bengali and runs on your device: no per-word charge, no daily cap, and your book text is not sent anywhere. The first time, Chrome downloads the Bengali language pack (needs internet once). If that engine is not available, the app falls back to free online engines, which <em>do</em> have limits — MyMemory allows roughly 5,000 characters/day anonymously (about 2–3 pages) or ~50,000 with an email, so it is only a fallback. Google Translate's free web endpoint usually handles much more but can rate-limit; use the slow delay and pause/resume.</p></details>
+    <details><summary>Where is my book stored?</summary>
+      <p>Only in your browser (IndexedDB on this device). Nothing is uploaded to GitHub or any server by this page. Clearing browser site data deletes saved books, so export your translation when done. Note: if you use an online engine, the text chunks are sent to that translation service — the Chrome on-device engine avoids even that.</p></details>
+    <details><summary>My PDF gave no text / empty pages</summary>
+      <p>That PDF is probably scanned images. This tool translates text, it does not OCR. Run the PDF through an OCR tool first (for example Google Drive “Open with Google Docs”), then upload the result.</p></details>
+    <details><summary>How good is the Bangla?</summary>
+      <p>Machine translation: very readable for understanding a book, not publishable without human editing. Use the glossary for character names and technical terms, read side-by-side for important passages, and edit the exported TXT/HTML.</p></details>
+    <details><summary>Can I share or sell the translation?</summary>
+      <p>Only if you have the rights to the book. Translating for your own reading/study is the intended use; distributing a translation of a copyrighted book needs the rights holder's permission.</p></details>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>Boi Onubad — a free, open tool. Source on GitHub: <a href="https://github.com/azmiakhi25-cpu/english-book-to-bangla-translator">azmiakhi25-cpu/english-book-to-bangla-translator</a></p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
